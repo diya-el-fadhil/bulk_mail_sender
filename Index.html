@@ -1,11 +1,16 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<base target="_top">
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#f5f6f8">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Bulk Mailer">
 <title>Bulk Mailer</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://accounts.google.com/gsi/client" async defer onload="window.gsiReady = true; if (window.initAuth) initAuth();"></script>
 <style>
   :root {
     --bg: #f5f6f8; --surface: #fff; --ink: #1b1e24; --muted: #6b7280; --line: #e3e6eb;
@@ -13,20 +18,23 @@
     --ease: cubic-bezier(.22, .61, .36, 1);
   }
   * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
   body { margin: 0; background: var(--bg); color: var(--ink);
     font: 16px/1.55 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
   main { max-width: 640px; margin: 0 auto; padding: 56px 20px 96px; }
-  header { margin-bottom: 32px; animation: rise .7s var(--ease) both; }
+  header { margin-bottom: 32px; display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; animation: rise .7s var(--ease) both; }
   h1 { font-size: 28px; line-height: 1.2; letter-spacing: -.02em; margin: 0 0 6px; font-weight: 650; }
   header p { margin: 0; color: var(--muted); }
+  .link { border: 0; background: none; font: inherit; font-size: 14px; color: var(--muted); cursor: pointer; padding: 6px 0; transition: color .2s var(--ease); }
+  .link:hover { color: var(--ink); }
   .card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 22px;
     margin-bottom: 16px; animation: rise .7s var(--ease) both; }
-  .card:nth-of-type(1) { animation-delay: .08s; } .card:nth-of-type(2) { animation-delay: .16s; }
-  .card:nth-of-type(3) { animation-delay: .24s; } .card:nth-of-type(4) { animation-delay: .32s; }
+  .app .card:nth-of-type(1) { animation-delay: .05s; } .app .card:nth-of-type(2) { animation-delay: .12s; }
+  .app .card:nth-of-type(3) { animation-delay: .19s; } .app .card:nth-of-type(4) { animation-delay: .26s; }
   h2 { font-size: 15px; font-weight: 600; margin: 0 0 14px; }
   label { display: block; font-size: 13px; color: var(--muted); margin: 14px 0 6px; }
   label:first-of-type { margin-top: 0; }
-  input[type=text], textarea { width: 100%; font: inherit; color: inherit; background: #fff;
+  input[type=text], input[type=password], textarea { width: 100%; font: inherit; color: inherit; background: #fff;
     border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px;
     transition: border-color .2s var(--ease), box-shadow .2s var(--ease); }
   textarea { resize: vertical; min-height: 110px; }
@@ -35,13 +43,15 @@
   .who { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; font-size: 14px; }
   .who span { color: var(--muted); } .who b { color: var(--ink); font-weight: 600; }
 
+  .shake { animation: shake .4s var(--ease); }
+
   .tabs { position: relative; display: inline-flex; background: var(--bg); border-radius: 10px; padding: 3px; margin-bottom: 14px; }
   .tabs button { position: relative; z-index: 1; border: 0; background: none; font: inherit; font-size: 14px;
     padding: 6px 14px; border-radius: 8px; color: var(--muted); cursor: pointer; transition: color .25s var(--ease); }
   .tabs button.on { color: var(--ink); }
   .tabs .pill { position: absolute; top: 3px; bottom: 3px; left: 3px; border-radius: 8px; background: #fff;
     box-shadow: 0 1px 2px rgba(0,0,0,.08); transition: transform .3s var(--ease), width .3s var(--ease); }
-  .pane[hidden] { display: none; } .pane { animation: fade .35s var(--ease) both; }
+  .pane { animation: fade .35s var(--ease) both; }
 
   .drop { display: block; border: 1.5px dashed var(--line); border-radius: 12px; padding: 22px 16px; text-align: center;
     color: var(--muted); cursor: pointer; margin: 0;
@@ -65,13 +75,14 @@
   .file button { border: 0; background: none; color: var(--muted); cursor: pointer; font-size: 16px; }
   .file button:hover { color: var(--bad); }
 
-  #send { width: 100%; border: 0; border-radius: 12px; padding: 14px; font: inherit; font-weight: 600;
-    background: var(--accent); color: #fff; cursor: pointer;
+  .primary { width: 100%; border: 0; border-radius: 12px; padding: 14px; font: inherit; font-weight: 600;
+    background: var(--accent); color: #fff; cursor: pointer; margin-top: 14px;
     transition: transform .2s var(--ease), opacity .2s var(--ease), background .25s var(--ease); }
-  #send:hover:not(:disabled) { background: #2f48b8; }
-  #send:active:not(:disabled) { transform: scale(.985); }
-  #send.confirm { background: var(--ink); }
-  #send:disabled { opacity: .5; cursor: not-allowed; }
+  #send { margin-top: 0; }
+  .primary:hover:not(:disabled) { background: #2f48b8; }
+  .primary:active:not(:disabled) { transform: scale(.985); }
+  .primary.confirm { background: var(--ink); }
+  .primary:disabled { opacity: .5; cursor: not-allowed; }
   .error { color: var(--bad); font-size: 14px; margin: 12px 0 0; }
   :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
@@ -83,44 +94,101 @@
   .log div { padding: 4px 0; border-top: 1px solid var(--line); display: flex; justify-content: space-between; gap: 10px; animation: fade .3s var(--ease) both; }
   .log .ok { color: var(--ok); } .log .no { color: var(--bad); }
 
+  * { -webkit-tap-highlight-color: transparent; }
+  main { padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)); }
+  .skip { font-size: 13px; color: var(--bad); margin: 10px 0 0; animation: fade .3s var(--ease) both; }
+  .tabs button, .link { min-height: 40px; }
+  .primary { min-height: 48px; }
+  @media (hover: none) { .desk { display: none; } }
+  @media (max-width: 520px) {
+    main { padding: calc(28px + env(safe-area-inset-top, 0px)) 16px calc(72px + env(safe-area-inset-bottom, 0px)); }
+    h1 { font-size: 24px; }
+    .card { padding: 18px; border-radius: 12px; }
+    header { margin-bottom: 22px; }
+    .chips { max-height: 120px; }
+  }
+
+  #loader { position: fixed; inset: 0; z-index: 100; display: flex; flex-direction: column; align-items: center;
+    justify-content: center; background: var(--bg); transition: opacity .55s var(--ease), visibility .55s; }
+  #loader.out { opacity: 0; visibility: hidden; }
+  #loader .logo { width: 72px; height: 72px; animation: pop .6s var(--ease) both; }
+  #loader .draw { stroke-dasharray: 1; stroke-dashoffset: 1; animation: draw 1s .35s var(--ease) forwards; }
+  .loader-name { margin-top: 18px; font-weight: 650; font-size: 18px; letter-spacing: -.01em; animation: fade .6s .5s var(--ease) both; }
+  .loader-line { width: 56px; height: 2px; background: var(--line); border-radius: 2px; overflow: hidden; margin-top: 16px; animation: fade .4s .6s both; }
+  .loader-line i { display: block; height: 100%; background: var(--accent); transform: translateX(-100%); animation: slide 1.4s .7s var(--ease) forwards; }
+  .dev { margin-top: 30px; font-size: 13px; color: var(--muted); animation: fade .7s 1s var(--ease) both; }
+  .dev b { color: var(--ink); letter-spacing: .12em; font-weight: 650; }
+  @keyframes draw { to { stroke-dashoffset: 0; } }
+  @keyframes slide { to { transform: none; } }
+  @media (prefers-reduced-motion: reduce) { #loader .draw { stroke-dashoffset: 0; } .loader-line i { transform: none; } }
+
+  .gbtn { width: 100%; min-height: 48px; border: 1px solid var(--line); border-radius: 12px; background: #fff; color: var(--ink);
+    font: inherit; font-weight: 600; cursor: pointer; transition: border-color .2s var(--ease), background .2s var(--ease), transform .2s var(--ease); }
+  .gbtn:hover { border-color: var(--accent); background: var(--accent-soft); }
+  .gbtn:active { transform: scale(.985); }
+  .who { display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: 14px; }
+  .who span { color: var(--muted); } .who b { color: var(--ink); font-weight: 600; word-break: break-all; }
+
   @keyframes rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
   @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes leave { to { opacity: 0; transform: translateY(-8px); } }
   @keyframes pop { from { opacity: 0; transform: scale(.92); } to { opacity: 1; transform: none; } }
+  @keyframes shake { 20%, 60% { transform: translateX(-5px); } 40%, 80% { transform: translateX(5px); } }
   @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 </style>
 </head>
 <body>
-<main>
+
+<!-- Opening loader -->
+<div id="loader" role="status" aria-label="Loading">
+  <svg class="logo" viewBox="0 0 72 72" fill="none" aria-hidden="true">
+    <rect width="72" height="72" rx="18" fill="#3a56d4"/>
+    <path class="draw" pathLength="1" d="M22 22H50a5 5 0 0 1 5 5V45a5 5 0 0 1-5 5H22a5 5 0 0 1-5-5V27a5 5 0 0 1 5-5Z" stroke="#fff" stroke-width="3" stroke-linejoin="round"/>
+    <path class="draw" pathLength="1" d="M19 26 36 39 53 26" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  </svg>
+  <div class="loader-name">Bulk Mailer</div>
+  <div class="loader-line"><i></i></div>
+  <div class="dev">Developed by <b>DEF</b></div>
+</div>
+
+<!-- Mailer -->
+<main class="app" id="app">
   <header>
-    <h1>Bulk Mailer</h1>
-    <p>Send one message, with certificates attached, to everyone on your list.</p>
+    <div>
+      <h1>Bulk Mailer</h1>
+      <p>Send one message, with certificates attached, to everyone on your list.</p>
+    </div>
   </header>
 
   <section class="card">
     <h2>Sender</h2>
-    <div class="who">
-      <span>Sending from <b id="whoEmail">…</b></span>
-      <span><b id="whoQuota">…</b> emails left today</span>
+    <div id="signedOut">
+      <p class="hint" style="margin:0 0 14px">Emails are sent from the Google account you sign in with.</p>
+      <button class="gbtn" id="signin">Sign in with Google</button>
     </div>
-    <label for="fromName" style="margin-top:14px">Display name (optional)</label>
-    <input id="fromName" type="text" placeholder="Maths Club UEC">
-    <p class="hint">Emails go out from your own Gmail account. No password needed.</p>
+    <div id="signedIn" hidden>
+      <div class="who">
+        <span>Sending from <b id="whoEmail"></b></span>
+        <button class="link" id="signout">Sign out</button>
+      </div>
+    </div>
   </section>
 
   <section class="card">
     <h2>Recipients</h2>
+    <p class="hint" style="margin:-6px 0 14px">Only @gmail.com addresses are accepted.</p>
     <div class="tabs" id="tabs">
       <span class="pill"></span>
       <button class="on" data-pane="paste">Paste emails</button>
       <button data-pane="upload">Upload Excel</button>
     </div>
     <div class="pane" id="paste">
-      <textarea id="pasteBox" placeholder="Paste emails separated by commas, spaces or new lines"></textarea>
+      <textarea id="pasteBox" placeholder="Paste Gmail addresses separated by commas, spaces or new lines"></textarea>
     </div>
     <div class="pane" id="upload" hidden>
       <label class="drop" id="excelDrop">
         <input type="file" id="excelInput" accept=".xlsx,.xls,.csv,.txt">
-        <strong>Choose a file</strong> or drop it here<br>
+        <strong>Choose a file</strong><span class="desk"> or drop it here</span><br>
         <span style="font-size:13px">.xlsx, .csv or .txt — every email found is added</span>
       </label>
     </div>
@@ -128,11 +196,14 @@
       <span id="countText">No recipients yet</span>
       <button id="clear" hidden>Clear all</button>
     </div>
+    <p class="skip" id="skipNote" hidden></p>
     <div class="chips" id="chips"></div>
   </section>
 
   <section class="card">
     <h2>Message</h2>
+    <label for="fromName">From name (optional)</label>
+    <input id="fromName" type="text" placeholder="Your name or organisation">
     <label for="subject">Subject</label>
     <input id="subject" type="text" placeholder="Sudoku Challenge Certificates">
     <label for="body">Body</label>
@@ -140,13 +211,13 @@
     <label style="margin-top:18px">Attachments</label>
     <label class="drop" id="pdfDrop">
       <input type="file" id="pdfInput" accept=".pdf,application/pdf" multiple>
-      <strong>Add PDF files</strong> or drop them here
+      <strong>Add PDF files</strong><span class="desk"> or drop them here</span>
     </label>
     <div class="files" id="files"></div>
   </section>
 
   <section class="card">
-    <button id="send" disabled>Send emails</button>
+    <button class="primary" id="send" disabled>Send emails</button>
     <p class="error" id="error"></p>
   </section>
 
@@ -163,18 +234,149 @@
 </main>
 
 <script>
-const EMAIL_RE = /[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}/g;
+/* Paste your Google OAuth Client ID between the quotes (ends with .apps.googleusercontent.com). */
+const CLIENT_ID = "897986493821-73kueecemasmlet8gbp7evp6vum3k4ga.apps.googleusercontent.com";
+
+const ANY_EMAIL = /[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}/g;
+const GMAIL = /^[A-Za-z0-9._%+\-]+@gmail\.com$/i;
 const BATCH = 10;
 const $ = (id) => document.getElementById(id);
-let emails = [], pdfs = [], sending = false, confirmTimer = null;
+let accessToken = "", userEmail = "", tokenClient = null, expiryTimer = null;
+let emails = [], skipped = [], pdfs = [], sending = false, confirmTimer = null;
 
-/* who am I */
-google.script.run.withSuccessHandler((info) => {
-  $("whoEmail").textContent = info.email || "your account";
-  $("whoQuota").textContent = info.quota;
-}).getInfo();
+/* ---------- Google sign-in ---------- */
+const SCOPES = "https://www.googleapis.com/auth/gmail.send https://www.googleapis.com/auth/userinfo.email";
+const SEND_URL = "https://www.googleapis.com/upload/gmail/v1/users/me/messages/send?uploadType=media";
 
-/* tabs */
+function initAuth() {
+  if (tokenClient || CLIENT_ID.startsWith("PASTE") || !window.google || !google.accounts) return;
+  tokenClient = google.accounts.oauth2.initTokenClient({
+    client_id: CLIENT_ID,
+    scope: SCOPES,
+    callback: onToken,
+    error_callback: (err) => { if (err && err.type !== "popup_closed") setError("Sign-in could not start. Please try again."); }
+  });
+}
+function showAuth() {
+  $("signedOut").hidden = !!accessToken;
+  $("signedIn").hidden = !accessToken;
+  $("whoEmail").textContent = userEmail || "your Google account";
+}
+async function onToken(resp) {
+  if (resp.error) return setError("Sign-in failed. Please try again.");
+  if (!(resp.scope || "").includes("gmail.send")) {
+    return setError("Please allow the permission to send email, otherwise the app can't send.");
+  }
+  accessToken = resp.access_token;
+  userEmail = "";
+  try {
+    const r = await fetch("https://www.googleapis.com/oauth2/v3/userinfo", { headers: { Authorization: "Bearer " + accessToken } });
+    userEmail = (await r.json()).email || "";
+  } catch (e) { /* the email is only for display */ }
+  clearTimeout(expiryTimer);
+  expiryTimer = setTimeout(() => { accessToken = ""; userEmail = ""; showAuth(); }, Math.max(60, (resp.expires_in || 3600) - 60) * 1000);
+  setError("");
+  showAuth();
+}
+$("signin").onclick = () => {
+  setError("");
+  if (CLIENT_ID.startsWith("PASTE")) return setError("Add your Google Client ID to index.html first.");
+  if (!tokenClient) return setError("Google sign-in is still loading. Try again in a moment.");
+  tokenClient.requestAccessToken({ prompt: "select_account" });
+};
+$("signout").onclick = () => {
+  if (accessToken && window.google) google.accounts.oauth2.revoke(accessToken, () => {});
+  clearTimeout(expiryTimer);
+  accessToken = ""; userEmail = ""; showAuth();
+};
+
+/* ---------- build and send mail ---------- */
+/* MIME */
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+function bytesToB64(bytes) {
+  let s = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+  return btoa(s);
+}
+function wrap76(b64) { return b64.replace(/(.{76})/g, "$1\r\n"); }
+function encWord(str) {
+  return /^[\x20-\x7E]*$/.test(str) ? str : "=?UTF-8?B?" + bytesToB64(new TextEncoder().encode(str)) + "?=";
+}
+function oneLine(str) { return String(str).replace(/[\r\n]+/g, " ").trim(); }
+function displayName(name) {
+  const n = oneLine(name);
+  return /^[\x20-\x7E]*$/.test(n) ? '"' + n.replace(/["\\]/g, "") + '"' : encWord(n);
+}
+function buildMime({ to, subject, body, fromName, from, files }) {
+  const boundary = "----=_bulk_" + Math.random().toString(36).slice(2) + Date.now().toString(36);
+  const lines = [];
+  if (from) lines.push(fromName ? `From: ${displayName(fromName)} <${from}>` : `From: ${from}`);
+  lines.push(
+    `To: ${to}`,
+    `Subject: ${encWord(oneLine(subject))}`,
+    "MIME-Version: 1.0",
+    `Content-Type: multipart/mixed; boundary="${boundary}"`,
+    "",
+    `--${boundary}`,
+    'Content-Type: text/plain; charset="UTF-8"',
+    "Content-Transfer-Encoding: base64",
+    "",
+    wrap76(bytesToB64(new TextEncoder().encode(body.replace(/\r?\n/g, "\r\n"))))
+  );
+  files.forEach((f) => {
+    const name = encWord(oneLine(f.name).replace(/["\\]/g, ""));
+    lines.push(
+      `--${boundary}`,
+      `Content-Type: application/pdf; name="${name}"`,
+      `Content-Disposition: attachment; filename="${name}"`,
+      "Content-Transfer-Encoding: base64",
+      "",
+      f.b64
+    );
+  });
+  lines.push(`--${boundary}--`, "");
+  return lines.join("\r\n");
+}
+/* END MIME */
+
+async function sendOne(mail) {
+  const msg = buildMime(mail);
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const res = await fetch(SEND_URL, {
+      method: "POST",
+      headers: { Authorization: "Bearer " + accessToken, "Content-Type": "message/rfc822" },
+      body: msg
+    });
+    if (res.ok) return;
+    let info = {};
+    try { info = await res.json(); } catch (e) { /* no body */ }
+    const reason = (info.error && info.error.errors && info.error.errors[0] && info.error.errors[0].reason) || "";
+    const text = (info.error && info.error.message) || "Error " + res.status;
+    if (res.status === 401) {
+      const e = new Error("Your sign-in expired. Sign in again to continue.");
+      e.fatal = true; throw e;
+    }
+    if (/dailyLimit|quotaExceeded/i.test(reason)) {
+      const e = new Error("Gmail's daily sending limit has been reached. Try again tomorrow.");
+      e.fatal = true; throw e;
+    }
+    if (/rateLimit/i.test(reason) && attempt === 0) { await sleep(2500); continue; }
+    throw new Error(text);
+  }
+}
+
+/* ---------- loader ---------- */
+const loaderStart = performance.now();
+function hideLoader() {
+  const wait = Math.max(0, 2300 - (performance.now() - loaderStart));
+  setTimeout(() => {
+    $("loader").classList.add("out");
+    setTimeout(() => $("loader").remove(), 650);
+  }, wait);
+}
+window.addEventListener("load", () => { movePill(); hideLoader(); });
+
+/* ---------- tabs ---------- */
 const tabs = $("tabs"), pill = tabs.querySelector(".pill");
 function movePill() {
   const on = tabs.querySelector("button.on");
@@ -187,10 +389,9 @@ tabs.addEventListener("click", (e) => {
   ["paste", "upload"].forEach((id) => ($(id).hidden = id !== btn.dataset.pane));
   movePill();
 });
-window.addEventListener("load", movePill);
 window.addEventListener("resize", movePill);
 
-/* recipients */
+/* ---------- recipients ---------- */
 function addEmails(list) {
   const known = new Set(emails.map((e) => e.toLowerCase()));
   list.forEach((e) => { if (!known.has(e.toLowerCase())) { known.add(e.toLowerCase()); emails.push(e); } });
@@ -211,12 +412,32 @@ function renderEmails() {
   $("clear").hidden = !emails.length;
   resetSend();
 }
-$("pasteBox").addEventListener("input", (e) => {
-  const found = e.target.value.match(EMAIL_RE);
-  if (found) addEmails(found);
-});
-$("pasteBox").addEventListener("paste", () => setTimeout(() => { $("pasteBox").value = ""; }, 0));
-$("clear").onclick = () => { emails = []; renderEmails(); };
+function addFromText(text) {
+  const all = text.match(ANY_EMAIL) || [];
+  const good = [], bad = [];
+  all.forEach((e) => (GMAIL.test(e) ? good : bad).push(e));
+  const seen = new Set(skipped.map((s) => s.toLowerCase()));
+  bad.forEach((e) => { if (!seen.has(e.toLowerCase())) { seen.add(e.toLowerCase()); skipped.push(e); } });
+  addEmails(good);
+  showSkipped();
+  return { good: good.length, bad: bad.length };
+}
+function showSkipped() {
+  const n = skipped.length, el = $("skipNote");
+  el.hidden = !n;
+  if (!n) return;
+  el.textContent = `Skipped ${n} non-Gmail address${n > 1 ? "es" : ""}: ${skipped.slice(0, 3).join(", ")}${n > 3 ? ` +${n - 3} more` : ""}`;
+}
+function ingestPasteBox() {
+  const box = $("pasteBox");
+  if (!(box.value.match(ANY_EMAIL) || []).length) return;
+  addFromText(box.value);
+  box.value = box.value.replace(ANY_EMAIL, "").replace(/[\s,;]+/g, " ").trim();
+}
+$("pasteBox").addEventListener("input", (e) => { if (/[\s,;]$/.test(e.target.value)) ingestPasteBox(); });
+$("pasteBox").addEventListener("paste", () => setTimeout(ingestPasteBox, 0));
+$("pasteBox").addEventListener("blur", ingestPasteBox);
+$("clear").onclick = () => { emails = []; skipped = []; showSkipped(); renderEmails(); };
 
 async function handleExcel(file) {
   setError("");
@@ -228,14 +449,12 @@ async function handleExcel(file) {
     } else if (/\.(csv|txt)$/i.test(file.name)) {
       text = await file.text();
     } else throw new Error("Upload an .xlsx, .csv or .txt file.");
-    const found = text.match(EMAIL_RE);
-    if (!found) throw new Error("No email addresses found in that file.");
-    addEmails(found);
+    const r = addFromText(text);
+    if (!r.good) throw new Error(r.bad ? "No @gmail.com addresses found in that file." : "No email addresses found in that file.");
   } catch (err) { setError(err.message); }
 }
 $("excelInput").onchange = (e) => { if (e.target.files[0]) handleExcel(e.target.files[0]); e.target.value = ""; };
 
-/* drag and drop */
 function dropzone(zone, onFiles) {
   ["dragenter", "dragover"].forEach((t) => zone.addEventListener(t, (e) => { e.preventDefault(); zone.classList.add("over"); }));
   ["dragleave", "drop"].forEach((t) => zone.addEventListener(t, (e) => { e.preventDefault(); zone.classList.remove("over"); }));
@@ -243,7 +462,7 @@ function dropzone(zone, onFiles) {
 }
 dropzone($("excelDrop"), (f) => f[0] && handleExcel(f[0]));
 
-/* attachments */
+/* ---------- attachments ---------- */
 function addPdfs(list) {
   list.filter((f) => /\.pdf$/i.test(f.name)).forEach((f) => {
     if (!pdfs.some((p) => p.name === f.name && p.size === f.size)) pdfs.push(f);
@@ -265,7 +484,7 @@ function renderPdfs() {
 $("pdfInput").onchange = (e) => { addPdfs([...e.target.files]); e.target.value = ""; };
 dropzone($("pdfDrop"), addPdfs);
 
-/* sending */
+/* ---------- sending ---------- */
 function setError(msg) { $("error").textContent = msg; }
 function resetSend() {
   clearTimeout(confirmTimer);
@@ -281,16 +500,12 @@ function toBase64(file) {
     r.readAsDataURL(file);
   });
 }
-function callBatch(payload) {
-  return new Promise((res, rej) =>
-    google.script.run.withSuccessHandler(res).withFailureHandler((e) => rej(new Error(e.message || String(e)))).sendBatch(payload));
-}
 
 $("send").onclick = async () => {
   setError("");
+  if (!accessToken) return setError("Sign in with Google first.");
   if (!$("subject").value.trim() || !$("body").value.trim()) return setError("Write a subject and a message.");
-  const total = pdfs.reduce((s, f) => s + f.size, 0);
-  if (total > 20 * 1024 * 1024) return setError("Attachments are over 20 MB. Remove or compress some files.");
+  if (pdfs.reduce((s, f) => s + f.size, 0) > 18 * 1024 * 1024) return setError("Attachments are over 18 MB. Remove or compress some files.");
 
   const b = $("send");
   if (!b.classList.contains("confirm")) {
@@ -311,34 +526,36 @@ $("send").onclick = async () => {
 
   let sent = 0, failed = 0, aborted = false;
   try {
-    const files = await Promise.all(pdfs.map(async (f) => ({ name: f.name, data: await toBase64(f) })));
-    for (let i = 0; i < emails.length; i += BATCH) {
-      const results = await callBatch({
-        recipients: emails.slice(i, i + BATCH),
-        subject: $("subject").value.trim(),
-        body: $("body").value.trim(),
-        fromName: $("fromName").value.trim(),
-        files
-      });
-      results.forEach((r) => {
-        r.ok ? sent++ : failed++;
-        const row = document.createElement("div");
-        const a = document.createElement("span"); a.textContent = r.email;
-        const s = document.createElement("span"); s.className = r.ok ? "ok" : "no";
-        s.textContent = r.ok ? "Sent" : "Failed"; if (!r.ok) s.title = r.error;
-        row.append(a, s); $("log").prepend(row);
-      });
+    const files = await Promise.all(pdfs.map(async (f) => ({ name: f.name, b64: wrap76(await toBase64(f)) })));
+    const subject = $("subject").value.trim(), body = $("body").value.trim(), fromName = $("fromName").value.trim();
+    for (const to of emails) {
+      let ok = true, error = "";
+      try {
+        await sendOne({ to, subject, body, fromName, from: userEmail, files });
+      } catch (err) {
+        if (err.fatal) throw err;
+        ok = false; error = err.message;
+      }
+      ok ? sent++ : failed++;
+      const row = document.createElement("div");
+      const a = document.createElement("span"); a.textContent = to;
+      const st = document.createElement("span"); st.className = ok ? "ok" : "no";
+      st.textContent = ok ? "Sent" : "Failed"; if (!ok) st.title = error;
+      row.append(a, st); $("log").prepend(row);
       $("sSent").textContent = sent; $("sFailed").textContent = failed;
       $("barFill").style.width = ((sent + failed) / emails.length) * 100 + "%";
+      await sleep(400);
     }
   } catch (err) {
     aborted = true; setError(err.message);
+    if (/sign-in expired/i.test(err.message)) { accessToken = ""; userEmail = ""; showAuth(); }
   }
   $("progressTitle").textContent = aborted ? "Stopped early" : failed ? "Finished with some failures" : "All emails sent";
-  google.script.run.withSuccessHandler((info) => ($("whoQuota").textContent = info.quota)).getInfo();
   sending = false; resetSend();
 };
 renderEmails();
+showAuth();
+if (window.gsiReady) initAuth();
 </script>
 </body>
 </html>
