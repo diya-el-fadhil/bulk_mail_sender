@@ -8,6 +8,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Bulk Mailer">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20viewBox=%220%200%2072%2072%22%20fill=%22none%22%3E%3Crect%20width=%2272%22%20height=%2272%22%20rx=%2218%22%20fill=%22%233a56d4%22/%3E%3Cpath%20d=%22M29%2015H50a5%205%200%200%201%205%205%22%20stroke=%22%23fff%22%20stroke-opacity=%22.35%22%20stroke-width=%223%22%20stroke-linecap=%22round%22/%3E%3Cpath%20d=%22M22%2021H50a5%205%200%200%201%205%205%22%20stroke=%22%23fff%22%20stroke-opacity=%22.6%22%20stroke-width=%223%22%20stroke-linecap=%22round%22/%3E%3Cpath%20d=%22M20%2027H50a5%205%200%200%201%205%205V50a5%205%200%200%201-5%205H20a5%205%200%200%201-5-5V32a5%205%200%200%201%205-5Z%22%20stroke=%22%23fff%22%20stroke-width=%223%22%20stroke-linejoin=%22round%22/%3E%3Cpath%20d=%22M18%2031%2035%2044%2052%2031%22%20stroke=%22%23fff%22%20stroke-width=%223%22%20stroke-linecap=%22round%22%20stroke-linejoin=%22round%22/%3E%3C/svg%3E">
+<link rel="apple-touch-icon" href="logo.png">
 <title>Bulk Mailer</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://accounts.google.com/gsi/client" async defer onload="window.gsiReady = true; if (window.initAuth) initAuth();"></script>
@@ -92,6 +94,8 @@
   .stats { display: flex; gap: 16px; font-size: 14px; color: var(--muted); } .stats b { color: var(--ink); }
   .log { margin-top: 14px; max-height: 200px; overflow: auto; font-size: 13px; }
   .log div { padding: 4px 0; border-top: 1px solid var(--line); display: flex; justify-content: space-between; gap: 10px; animation: fade .3s var(--ease) both; }
+  .log div { flex-wrap: wrap; }
+  .log .why { flex-basis: 100%; color: var(--muted); font-size: 12px; }
   .log .ok { color: var(--ok); } .log .no { color: var(--bad); }
 
   * { -webkit-tap-highlight-color: transparent; }
@@ -118,6 +122,7 @@
   .loader-line i { display: block; height: 100%; background: var(--accent); transform: translateX(-100%); animation: slide 1.4s .7s var(--ease) forwards; }
   .dev { margin-top: 30px; font-size: 13px; color: var(--muted); animation: fade .7s 1s var(--ease) both; }
   .dev b { color: var(--ink); letter-spacing: .12em; font-weight: 650; }
+  #loader .back { animation: fade .6s 1s var(--ease) both; }
   @keyframes draw { to { stroke-dashoffset: 0; } }
   @keyframes slide { to { transform: none; } }
   @media (prefers-reduced-motion: reduce) { #loader .draw { stroke-dashoffset: 0; } .loader-line i { transform: none; } }
@@ -128,6 +133,10 @@
   .gbtn:active { transform: scale(.985); }
   .who { display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: 14px; }
   .who span { color: var(--muted); } .who b { color: var(--ink); font-weight: 600; word-break: break-all; }
+
+  .foot { text-align: center; font-size: 13px; margin-top: 8px; }
+  .foot a { color: var(--muted); text-decoration: none; transition: color .2s var(--ease); }
+  .foot a:hover { color: var(--ink); }
 
   @keyframes rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
   @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
@@ -143,8 +152,10 @@
 <div id="loader" role="status" aria-label="Loading">
   <svg class="logo" viewBox="0 0 72 72" fill="none" aria-hidden="true">
     <rect width="72" height="72" rx="18" fill="#3a56d4"/>
-    <path class="draw" pathLength="1" d="M22 22H50a5 5 0 0 1 5 5V45a5 5 0 0 1-5 5H22a5 5 0 0 1-5-5V27a5 5 0 0 1 5-5Z" stroke="#fff" stroke-width="3" stroke-linejoin="round"/>
-    <path class="draw" pathLength="1" d="M19 26 36 39 53 26" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+    <path class="back" stroke-opacity=".35" d="M29 15H50a5 5 0 0 1 5 5" stroke="#fff" stroke-width="3" stroke-linecap="round"/>
+    <path class="back" stroke-opacity=".6" d="M22 21H50a5 5 0 0 1 5 5" stroke="#fff" stroke-width="3" stroke-linecap="round"/>
+    <path class="draw" pathLength="1" d="M20 27H50a5 5 0 0 1 5 5V50a5 5 0 0 1-5 5H20a5 5 0 0 1-5-5V32a5 5 0 0 1 5-5Z" stroke="#fff" stroke-width="3" stroke-linejoin="round"/>
+    <path class="draw" pathLength="1" d="M18 31 35 44 52 31" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
   </svg>
   <div class="loader-name">Bulk Mailer</div>
   <div class="loader-line"><i></i></div>
@@ -231,6 +242,7 @@
     </div>
     <div class="log" id="log"></div>
   </section>
+  <footer class="foot"><a href="privacy.html">Privacy</a></footer>
 </main>
 
 <script>
@@ -354,7 +366,15 @@ async function sendOne(mail) {
     const text = (info.error && info.error.message) || "Error " + res.status;
     if (res.status === 401) {
       const e = new Error("Your sign-in expired. Sign in again to continue.");
+      e.fatal = true; e.signOut = true; throw e;
+    }
+    if (/accessNotConfigured/i.test(reason) || /has not been used|is disabled/i.test(text)) {
+      const e = new Error("The Gmail API is not switched on for your Google Cloud project. Open APIs & Services → Library → Gmail API → Enable, wait a minute, then try again.");
       e.fatal = true; throw e;
+    }
+    if (/insufficientPermissions|insufficient authentication scopes/i.test(reason + " " + text)) {
+      const e = new Error("Permission to send email was not granted. Sign out, sign in again and tick “Send email on your behalf”.");
+      e.fatal = true; e.signOut = true; throw e;
     }
     if (/dailyLimit|quotaExceeded/i.test(reason)) {
       const e = new Error("Gmail's daily sending limit has been reached. Try again tomorrow.");
@@ -540,15 +560,17 @@ $("send").onclick = async () => {
       const row = document.createElement("div");
       const a = document.createElement("span"); a.textContent = to;
       const st = document.createElement("span"); st.className = ok ? "ok" : "no";
-      st.textContent = ok ? "Sent" : "Failed"; if (!ok) st.title = error;
-      row.append(a, st); $("log").prepend(row);
+      st.textContent = ok ? "Sent" : "Failed";
+      row.append(a, st);
+      if (!ok) { const why = document.createElement("span"); why.className = "why"; why.textContent = error; row.append(why); }
+      $("log").prepend(row);
       $("sSent").textContent = sent; $("sFailed").textContent = failed;
       $("barFill").style.width = ((sent + failed) / emails.length) * 100 + "%";
       await sleep(400);
     }
   } catch (err) {
     aborted = true; setError(err.message);
-    if (/sign-in expired/i.test(err.message)) { accessToken = ""; userEmail = ""; showAuth(); }
+    if (err.signOut) { accessToken = ""; userEmail = ""; showAuth(); }
   }
   $("progressTitle").textContent = aborted ? "Stopped early" : failed ? "Finished with some failures" : "All emails sent";
   sending = false; resetSend();
