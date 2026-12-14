@@ -138,6 +138,16 @@
   .foot a { color: var(--muted); text-decoration: none; transition: color .2s var(--ease); }
   .foot a:hover { color: var(--ink); }
 
+  .primary { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+  .plane { width: 18px; height: 18px; display: none; }
+  .primary.sending .plane { display: block; animation: fly 1.2s var(--ease) infinite; }
+  .primary.sending { background: linear-gradient(110deg, var(--accent) 35%, #6b84ea 50%, var(--accent) 65%);
+    background-size: 220% 100%; animation: sheen 1.8s linear infinite; }
+  .primary.sending:disabled { opacity: 1; cursor: progress; }
+  .primary.done { background: var(--ok); opacity: 1 !important; animation: pop .35s var(--ease) both; }
+  @keyframes fly { 0% { opacity: 0; transform: translate(-10px, 8px); } 25% { opacity: 1; } 100% { opacity: 0; transform: translate(16px, -10px); } }
+  @keyframes sheen { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+
   @keyframes rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
   @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
   @keyframes leave { to { opacity: 0; transform: translateY(-8px); } }
@@ -167,7 +177,7 @@
   <header>
     <div>
       <h1>Bulk Mailer</h1>
-      <p>Send one message, with certificates attached, to everyone on your list.</p>
+      <p>Send one message, with attachments, to everyone on your list.</p>
     </div>
   </header>
 
@@ -213,12 +223,10 @@
 
   <section class="card">
     <h2>Message</h2>
-    <label for="fromName">From name (optional)</label>
-    <input id="fromName" type="text" placeholder="Your name or organisation">
     <label for="subject">Subject</label>
-    <input id="subject" type="text" placeholder="Sudoku Challenge Certificates">
+    <input id="subject" type="text" placeholder="Subject">
     <label for="body">Body</label>
-    <textarea id="body" style="min-height:180px" placeholder="Dear Students,&#10;&#10;Your certificates are attached."></textarea>
+    <textarea id="body" style="min-height:180px" placeholder="Write your message here"></textarea>
     <label style="margin-top:18px">Attachments</label>
     <label class="drop" id="pdfDrop">
       <input type="file" id="pdfInput" accept=".pdf,application/pdf" multiple>
@@ -228,7 +236,10 @@
   </section>
 
   <section class="card">
-    <button class="primary" id="send" disabled>Send emails</button>
+    <button class="primary" id="send" disabled>
+      <svg class="plane" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg>
+      <span id="sendLabel">Send emails</span>
+    </button>
     <p class="error" id="error"></p>
   </section>
 
@@ -247,7 +258,7 @@
 
 <script>
 /* Paste your Google OAuth Client ID between the quotes (ends with .apps.googleusercontent.com). */
-const CLIENT_ID = "897986493821-73kueecemasmlet8gbp7evp6vum3k4ga.apps.googleusercontent.com";
+const CLIENT_ID = "PASTE_YOUR_CLIENT_ID_HERE";
 
 const ANY_EMAIL = /[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}/g;
 const GMAIL = /^[A-Za-z0-9._%+\-]+@gmail\.com$/i;
@@ -258,7 +269,7 @@ let emails = [], skipped = [], pdfs = [], sending = false, confirmTimer = null;
 
 /* ---------- Google sign-in ---------- */
 const SCOPES = "https://www.googleapis.com/auth/gmail.send https://www.googleapis.com/auth/userinfo.email";
-const SEND_URL = "https://www.googleapis.com/upload/gmail/v1/users/me/messages/send?uploadType=media";
+const SEND_URL = "https://gmail.googleapis.com/gmail/v1/users/me/messages/send";
 
 function initAuth() {
   if (tokenClient || CLIENT_ID.startsWith("PASTE") || !window.google || !google.accounts) return;
@@ -352,13 +363,18 @@ function buildMime({ to, subject, body, fromName, from, files }) {
 /* END MIME */
 
 async function sendOne(mail) {
-  const msg = buildMime(mail);
+  const raw = btoa(buildMime(mail)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
   for (let attempt = 0; attempt < 2; attempt++) {
-    const res = await fetch(SEND_URL, {
-      method: "POST",
-      headers: { Authorization: "Bearer " + accessToken, "Content-Type": "message/rfc822" },
-      body: msg
-    });
+    let res;
+    try {
+      res = await fetch(SEND_URL, {
+        method: "POST",
+        headers: { Authorization: "Bearer " + accessToken, "Content-Type": "application/json" },
+        body: JSON.stringify({ raw })
+      });
+    } catch (netErr) {
+      throw new Error("No confirmation received. It may still have been sent, so check your Sent folder before resending.");
+    }
     if (res.ok) return;
     let info = {};
     try { info = await res.json(); } catch (e) { /* no body */ }
@@ -381,6 +397,7 @@ async function sendOne(mail) {
       e.fatal = true; throw e;
     }
     if (/rateLimit/i.test(reason) && attempt === 0) { await sleep(2500); continue; }
+    if (res.status >= 500) throw new Error("Google had a temporary problem. It may still have been sent, so check your Sent folder before resending.");
     throw new Error(text);
   }
 }
@@ -506,11 +523,12 @@ dropzone($("pdfDrop"), addPdfs);
 
 /* ---------- sending ---------- */
 function setError(msg) { $("error").textContent = msg; }
+function setLabel(t) { $("sendLabel").textContent = t; }
 function resetSend() {
   clearTimeout(confirmTimer);
-  const b = $("send"); b.classList.remove("confirm");
+  const b = $("send"); b.classList.remove("confirm", "sending", "done");
   b.disabled = sending || !emails.length;
-  b.textContent = emails.length ? `Send to ${emails.length} recipient${emails.length > 1 ? "s" : ""}` : "Send emails";
+  setLabel(emails.length ? `Send to ${emails.length} recipient${emails.length > 1 ? "s" : ""}` : "Send emails");
 }
 function toBase64(file) {
   return new Promise((res, rej) => {
@@ -525,17 +543,17 @@ $("send").onclick = async () => {
   setError("");
   if (!accessToken) return setError("Sign in with Google first.");
   if (!$("subject").value.trim() || !$("body").value.trim()) return setError("Write a subject and a message.");
-  if (pdfs.reduce((s, f) => s + f.size, 0) > 18 * 1024 * 1024) return setError("Attachments are over 18 MB. Remove or compress some files.");
+  if (pdfs.reduce((s, f) => s + f.size, 0) > 15 * 1024 * 1024) return setError("Attachments are over 15 MB. Remove or compress some files.");
 
   const b = $("send");
   if (!b.classList.contains("confirm")) {
     b.classList.add("confirm");
-    b.textContent = pdfs.length ? "Tap again to confirm" : "No PDF attached — tap again to send";
+    setLabel(pdfs.length ? "Tap again to confirm" : "No PDF attached — tap again to send");
     confirmTimer = setTimeout(resetSend, 5000);
     return;
   }
   clearTimeout(confirmTimer);
-  sending = true; b.disabled = true; b.classList.remove("confirm"); b.textContent = "Sending…";
+  sending = true; b.disabled = true; b.classList.remove("confirm"); b.classList.add("sending"); setLabel("Sending…");
 
   const panel = $("progress");
   panel.classList.add("show");
@@ -547,11 +565,11 @@ $("send").onclick = async () => {
   let sent = 0, failed = 0, aborted = false;
   try {
     const files = await Promise.all(pdfs.map(async (f) => ({ name: f.name, b64: wrap76(await toBase64(f)) })));
-    const subject = $("subject").value.trim(), body = $("body").value.trim(), fromName = $("fromName").value.trim();
+    const subject = $("subject").value.trim(), body = $("body").value.trim();
     for (const to of emails) {
       let ok = true, error = "";
       try {
-        await sendOne({ to, subject, body, fromName, from: userEmail, files });
+        await sendOne({ to, subject, body, from: userEmail, files });
       } catch (err) {
         if (err.fatal) throw err;
         ok = false; error = err.message;
@@ -566,7 +584,7 @@ $("send").onclick = async () => {
       $("log").prepend(row);
       $("sSent").textContent = sent; $("sFailed").textContent = failed;
       $("barFill").style.width = ((sent + failed) / emails.length) * 100 + "%";
-      await sleep(400);
+      await sleep(1200 + Math.random() * 1500); // spread sends out so Gmail does not see a burst
     }
   } catch (err) {
     aborted = true; setError(err.message);
@@ -574,6 +592,10 @@ $("send").onclick = async () => {
   }
   $("progressTitle").textContent = aborted ? "Stopped early" : failed ? "Finished with some failures" : "All emails sent";
   sending = false; resetSend();
+  if (!aborted && !failed) {
+    b.classList.add("done"); b.disabled = true; setLabel("Sent ✓");
+    setTimeout(resetSend, 2400);
+  }
 };
 renderEmails();
 showAuth();
