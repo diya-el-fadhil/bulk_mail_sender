@@ -148,6 +148,40 @@
   @keyframes fly { 0% { opacity: 0; transform: translate(-10px, 8px); } 25% { opacity: 1; } 100% { opacity: 0; transform: translate(16px, -10px); } }
   @keyframes sheen { from { background-position: 100% 0; } to { background-position: -100% 0; } }
 
+  .secondary { border: 1px solid var(--line); background: #fff; color: var(--ink); border-radius: 12px; padding: 12px 14px;
+    font: inherit; font-weight: 600; min-height: 46px; cursor: pointer;
+    transition: border-color .2s var(--ease), background .2s var(--ease), transform .2s var(--ease), opacity .2s var(--ease); }
+  .secondary:hover:not(:disabled) { border-color: var(--accent); background: var(--accent-soft); }
+  .secondary:active:not(:disabled) { transform: scale(.985); }
+  .secondary:disabled { opacity: .5; cursor: not-allowed; }
+  .secondary.wide { width: 100%; margin-top: 10px; }
+  .note { font-size: 13.5px; color: var(--ok); margin: 10px 0 0; animation: fade .3s var(--ease) both; }
+
+  .retry { margin-top: 14px; animation: fade .35s var(--ease) both; }
+  .btnrow { display: flex; gap: 10px; flex-wrap: wrap; }
+  .btnrow .secondary { flex: 1; min-width: 140px; }
+  #failedList { width: 100%; min-height: 80px; margin-top: 10px; font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; animation: fade .3s var(--ease) both; }
+  .log .maybe { color: #b7791f; }
+
+  .overlay { position: fixed; inset: 0; z-index: 60; background: rgba(27, 30, 36, .42); display: flex; align-items: center;
+    justify-content: center; padding: 20px; opacity: 0; transition: opacity .25s var(--ease); }
+  .overlay.open { opacity: 1; }
+  .sheet { background: #fff; border-radius: 16px; width: 100%; max-width: 520px; max-height: 88vh; overflow: auto; padding: 22px;
+    transform: translateY(14px) scale(.98); transition: transform .3s var(--ease); }
+  .overlay.open .sheet { transform: none; }
+  .pv { margin: 0 0 18px; display: grid; grid-template-columns: 92px 1fr; gap: 10px 12px; font-size: 14px; }
+  .pv dt { color: var(--muted); }
+  .pv dd { margin: 0; word-break: break-word; }
+  .pv .msg { white-space: pre-wrap; max-height: 160px; overflow: auto; background: var(--bg); border-radius: 10px; padding: 10px 12px; }
+  .pv .warn { color: #b7791f; }
+  .sheet-actions { display: flex; gap: 10px; }
+  .sheet-actions .primary { margin-top: 0; width: auto; flex: 1; }
+  @media (max-width: 520px) {
+    .overlay { align-items: flex-end; padding: 0; }
+    .sheet { border-radius: 18px 18px 0 0; padding-bottom: calc(22px + env(safe-area-inset-bottom, 0px)); transform: translateY(40px); }
+    .pv { grid-template-columns: 80px 1fr; }
+  }
+
   @keyframes rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
   @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
   @keyframes leave { to { opacity: 0; transform: translateY(-8px); } }
@@ -240,6 +274,8 @@
       <svg class="plane" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg>
       <span id="sendLabel">Send emails</span>
     </button>
+    <button class="secondary wide" id="testSend">Send test to me</button>
+    <p class="note" id="testNote" hidden></p>
     <p class="error" id="error"></p>
   </section>
 
@@ -251,10 +287,36 @@
       <span><b id="sFailed">0</b> failed</span>
       <span><b id="sTotal">0</b> total</span>
     </div>
+    <div class="retry" id="retryBox" hidden>
+      <p class="hint" id="retryHint" style="margin:0 0 10px"></p>
+      <div class="btnrow">
+        <button class="secondary" id="retryBtn">Retry failed</button>
+        <button class="secondary" id="copyFailed">Copy failed list</button>
+      </div>
+      <textarea id="failedList" readonly hidden></textarea>
+    </div>
     <div class="log" id="log"></div>
   </section>
   <footer class="foot"><a href="privacy.html">Privacy</a></footer>
 </main>
+
+<!-- Review before sending -->
+<div class="overlay" id="preview" hidden aria-hidden="true">
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="pvTitle">
+    <h2 id="pvTitle">Review before sending</h2>
+    <dl class="pv">
+      <dt>From</dt><dd id="pvFrom"></dd>
+      <dt>To</dt><dd id="pvTo"></dd>
+      <dt>Subject</dt><dd id="pvSubject"></dd>
+      <dt>Message</dt><dd class="msg" id="pvBody"></dd>
+      <dt>Attachments</dt><dd id="pvFiles"></dd>
+    </dl>
+    <div class="sheet-actions">
+      <button class="secondary" id="pvBack">Back</button>
+      <button class="primary" id="pvSend">Send now</button>
+    </div>
+  </div>
+</div>
 
 <script>
 /* Paste your Google OAuth Client ID between the quotes (ends with .apps.googleusercontent.com). */
@@ -373,7 +435,8 @@ async function sendOne(mail) {
         body: JSON.stringify({ raw })
       });
     } catch (netErr) {
-      throw new Error("No confirmation received. It may still have been sent, so check your Sent folder before resending.");
+      const e = new Error("No confirmation received. It may still have been sent, so check your Sent folder before resending.");
+      e.unconfirmed = true; throw e;
     }
     if (res.ok) return;
     let info = {};
@@ -397,7 +460,10 @@ async function sendOne(mail) {
       e.fatal = true; throw e;
     }
     if (/rateLimit/i.test(reason) && attempt === 0) { await sleep(2500); continue; }
-    if (res.status >= 500) throw new Error("Google had a temporary problem. It may still have been sent, so check your Sent folder before resending.");
+    if (res.status >= 500) {
+      const e = new Error("Google had a temporary problem. It may still have been sent, so check your Sent folder before resending.");
+      e.unconfirmed = true; throw e;
+    }
     throw new Error(text);
   }
 }
@@ -525,9 +591,9 @@ dropzone($("pdfDrop"), addPdfs);
 function setError(msg) { $("error").textContent = msg; }
 function setLabel(t) { $("sendLabel").textContent = t; }
 function resetSend() {
-  clearTimeout(confirmTimer);
-  const b = $("send"); b.classList.remove("confirm", "sending", "done");
+  const b = $("send"); b.classList.remove("sending", "done");
   b.disabled = sending || !emails.length;
+  $("testSend").disabled = sending;
   setLabel(emails.length ? `Send to ${emails.length} recipient${emails.length > 1 ? "s" : ""}` : "Send emails");
 }
 function toBase64(file) {
@@ -539,63 +605,144 @@ function toBase64(file) {
   });
 }
 
-$("send").onclick = async () => {
-  setError("");
-  if (!accessToken) return setError("Sign in with Google first.");
-  if (!$("subject").value.trim() || !$("body").value.trim()) return setError("Write a subject and a message.");
-  if (pdfs.reduce((s, f) => s + f.size, 0) > 15 * 1024 * 1024) return setError("Attachments are over 15 MB. Remove or compress some files.");
+function check() {
+  if (!accessToken) { setError("Sign in with Google first."); return false; }
+  if (!$("subject").value.trim() || !$("body").value.trim()) { setError("Write a subject and a message."); return false; }
+  if (pdfs.reduce((s, f) => s + f.size, 0) > 15 * 1024 * 1024) { setError("Attachments are over 15 MB. Remove or compress some files."); return false; }
+  return true;
+}
+function expired(err) {
+  if (err.signOut) { accessToken = ""; userEmail = ""; showAuth(); }
+}
+async function loadFiles() {
+  return Promise.all(pdfs.map(async (f) => ({ name: f.name, b64: wrap76(await toBase64(f)) })));
+}
 
+/* ---------- review before sending ---------- */
+const overlay = $("preview");
+function openPreview() {
+  $("pvFrom").textContent = userEmail || "your Google account";
+  const shown = emails.slice(0, 3).join(", ");
+  $("pvTo").textContent = `${emails.length} recipient${emails.length > 1 ? "s" : ""}: ${shown}${emails.length > 3 ? ` +${emails.length - 3} more` : ""}`;
+  $("pvSubject").textContent = $("subject").value.trim();
+  $("pvBody").textContent = $("body").value.trim();
+  const files = $("pvFiles"); files.textContent = ""; files.classList.remove("warn");
+  if (!pdfs.length) { files.textContent = "No attachment"; files.classList.add("warn"); }
+  pdfs.forEach((f) => {
+    const line = document.createElement("div");
+    line.textContent = `${f.name} (${(f.size / 1024 / 1024).toFixed(2)} MB)`;
+    files.append(line);
+  });
+  overlay.hidden = false; overlay.setAttribute("aria-hidden", "false");
+  document.body.style.overflow = "hidden";
+  void overlay.offsetWidth;
+  overlay.classList.add("open");
+}
+function closePreview() {
+  overlay.classList.remove("open"); overlay.setAttribute("aria-hidden", "true");
+  document.body.style.overflow = "";
+  setTimeout(() => { if (!overlay.classList.contains("open")) overlay.hidden = true; }, 280);
+}
+$("pvBack").onclick = closePreview;
+overlay.addEventListener("click", (e) => { if (e.target === overlay) closePreview(); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !overlay.hidden) closePreview(); });
+$("pvSend").onclick = () => { closePreview(); runSend(emails.slice(), false); };
+$("send").onclick = () => { setError(""); $("testNote").hidden = true; if (check()) openPreview(); };
+
+/* ---------- send a test to yourself ---------- */
+$("testSend").onclick = async () => {
+  setError(""); $("testNote").hidden = true;
+  if (!check()) return;
+  if (!userEmail) return setError("Could not read your Google email address. Sign out and sign in again.");
+  const btn = $("testSend");
+  sending = true; resetSend(); btn.textContent = "Sending test…";
+  try {
+    await sendOne({ to: userEmail, subject: $("subject").value.trim(), body: $("body").value.trim(), from: userEmail, files: await loadFiles() });
+    const note = $("testNote");
+    note.textContent = `Test sent to ${userEmail}. Check your Inbox and Spam folder.`;
+    note.hidden = false;
+  } catch (err) { setError(err.message); expired(err); }
+  sending = false; resetSend(); btn.textContent = "Send test to me";
+};
+
+/* ---------- sending (and retrying) ---------- */
+let lastFailed = [];
+async function runSend(list, isRetry) {
   const b = $("send");
-  if (!b.classList.contains("confirm")) {
-    b.classList.add("confirm");
-    setLabel(pdfs.length ? "Tap again to confirm" : "No PDF attached — tap again to send");
-    confirmTimer = setTimeout(resetSend, 5000);
-    return;
-  }
-  clearTimeout(confirmTimer);
-  sending = true; b.disabled = true; b.classList.remove("confirm"); b.classList.add("sending"); setLabel("Sending…");
+  sending = true; resetSend();
+  b.disabled = true; b.classList.add("sending"); setLabel(isRetry ? "Retrying…" : "Sending…");
+  $("retryBtn").disabled = true; $("retryBox").hidden = true; $("failedList").hidden = true;
 
   const panel = $("progress");
   panel.classList.add("show");
-  $("log").innerHTML = ""; $("progressTitle").textContent = "Sending…";
-  $("sTotal").textContent = emails.length; $("sSent").textContent = 0; $("sFailed").textContent = 0;
+  $("log").innerHTML = ""; $("progressTitle").textContent = isRetry ? "Retrying…" : "Sending…";
+  $("sTotal").textContent = list.length; $("sSent").textContent = 0; $("sFailed").textContent = 0;
   $("barFill").style.width = "0%";
   panel.scrollIntoView({ behavior: "smooth", block: "nearest" });
 
-  let sent = 0, failed = 0, aborted = false;
+  let sent = 0, failed = 0, maybe = 0, aborted = false, stoppedAt = list.length;
+  const failedNow = [];
   try {
-    const files = await Promise.all(pdfs.map(async (f) => ({ name: f.name, b64: wrap76(await toBase64(f)) })));
+    const files = await loadFiles();
     const subject = $("subject").value.trim(), body = $("body").value.trim();
-    for (const to of emails) {
-      let ok = true, error = "";
+    for (let i = 0; i < list.length; i++) {
+      const to = list[i];
+      let status = "ok", error = "";
       try {
         await sendOne({ to, subject, body, from: userEmail, files });
       } catch (err) {
-        if (err.fatal) throw err;
-        ok = false; error = err.message;
+        if (err.fatal) { stoppedAt = i; throw err; }
+        status = err.unconfirmed ? "maybe" : "no"; error = err.message;
       }
-      ok ? sent++ : failed++;
+      if (status === "ok") sent++; else { failed++; failedNow.push(to); if (status === "maybe") maybe++; }
       const row = document.createElement("div");
       const a = document.createElement("span"); a.textContent = to;
-      const st = document.createElement("span"); st.className = ok ? "ok" : "no";
-      st.textContent = ok ? "Sent" : "Failed";
+      const st = document.createElement("span"); st.className = status;
+      st.textContent = status === "ok" ? "Sent" : status === "maybe" ? "Unconfirmed" : "Failed";
       row.append(a, st);
-      if (!ok) { const why = document.createElement("span"); why.className = "why"; why.textContent = error; row.append(why); }
+      if (status !== "ok") { const why = document.createElement("span"); why.className = "why"; why.textContent = error; row.append(why); }
       $("log").prepend(row);
       $("sSent").textContent = sent; $("sFailed").textContent = failed;
-      $("barFill").style.width = ((sent + failed) / emails.length) * 100 + "%";
+      $("barFill").style.width = ((sent + failed) / list.length) * 100 + "%";
       await sleep(1200 + Math.random() * 1500); // spread sends out so Gmail does not see a burst
     }
   } catch (err) {
-    aborted = true; setError(err.message);
-    if (err.signOut) { accessToken = ""; userEmail = ""; showAuth(); }
+    aborted = true; setError(err.message); expired(err);
   }
+
+  const unsent = aborted ? list.slice(stoppedAt) : [];
+  lastFailed = failedNow.concat(unsent);
   $("progressTitle").textContent = aborted ? "Stopped early" : failed ? "Finished with some failures" : "All emails sent";
   sending = false; resetSend();
-  if (!aborted && !failed) {
+
+  if (lastFailed.length) {
+    $("retryBtn").textContent = aborted ? `Send remaining (${lastFailed.length})` : `Retry failed (${lastFailed.length})`;
+    $("retryBtn").disabled = false;
+    $("retryHint").textContent = maybe
+      ? `${maybe} of these may already have been delivered. Check your Sent folder before retrying.`
+      : "";
+    $("retryBox").hidden = false;
+  } else if (!aborted) {
     b.classList.add("done"); b.disabled = true; setLabel("Sent ✓");
     setTimeout(resetSend, 2400);
   }
+}
+$("retryBtn").onclick = () => {
+  setError("");
+  if (!accessToken) return setError("Sign in with Google first.");
+  if (!lastFailed.length || !check()) return;
+  runSend(lastFailed.slice(), true);
+};
+$("copyFailed").onclick = async () => {
+  const text = lastFailed.join("\n");
+  const box = $("failedList");
+  box.value = text; box.rows = Math.min(8, lastFailed.length + 1); box.hidden = false;
+  let copied = false;
+  try { await navigator.clipboard.writeText(text); copied = true; }
+  catch (e) { box.select(); try { copied = document.execCommand("copy"); } catch (_) { /* select-only fallback */ } }
+  const btn = $("copyFailed");
+  btn.textContent = copied ? "Copied ✓" : "Copy failed list";
+  setTimeout(() => { btn.textContent = "Copy failed list"; }, 1800);
 };
 renderEmails();
 showAuth();
